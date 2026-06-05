@@ -51,3 +51,5 @@ DeeplySky Music Academy is a state-of-the-art, immersive web application designe
    python -m http.server 8080
    ```
    Then open `http://localhost:8080` in your web browser.
+
+# deepskyacademy1
