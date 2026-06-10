@@ -8,6 +8,13 @@
 // Decode: atob('RGVlcHNreUAyMDI2')                     → Deepsky@2026
 const _AC = 'aW1hbmlyaWhvZGFyaXVzQGdtYWlsLmNvbQ==';
 const _AP = 'RGVlcHNreUAyMDI2';
+const ADMIN_LOCKOUT_MINUTES = 15;
+const ADMIN_MAX_ATTEMPTS = 5;
+const ADMIN_INACTIVITY_MS = 15 * 60 * 1000;
+const SUPER_ADMIN = {
+  email: atob(_AC),
+  password: atob(_AP)
+};
 
 class MusicAcademyApp {
   constructor() {
@@ -45,6 +52,8 @@ class MusicAcademyApp {
     this.applyTheme(this.theme);
     this.applyLanguage(this.lang);
 
+    this.bindInactivityGuard();
+
     // Start canvas visuals if container exists
     if (typeof window.initVisuals === 'function') {
       window.initVisuals('bg-canvas');
@@ -77,13 +86,96 @@ class MusicAcademyApp {
     }
 
     const savedAdmin = localStorage.getItem('deeplysky_session_admin');
-    if (savedAdmin === 'true') {
+    const sessionExpiry = Number(localStorage.getItem('deeplysky_admin_session_expires') || 0);
+    if (savedAdmin === 'true' && sessionExpiry > Date.now()) {
       this.isAdmin = true;
+      this.startAdminInactivityTimer();
       this.navigate('admin-dashboard');
+    } else if (savedAdmin === 'true') {
+      this.forceAdminLogout('Session expired due to inactivity. Please sign in again.');
     }
 
     // Badge updates in background
     this.updateAdminBadges();
+  }
+
+  bindInactivityGuard() {
+    ['click', 'mousemove', 'keydown', 'scroll', 'touchstart'].forEach(eventName => {
+      document.addEventListener(eventName, () => this.resetAdminInactivityTimer(), true);
+    });
+  }
+
+  resetAdminInactivityTimer() {
+    if (!this.isAdmin) return;
+    this.clearAdminSessionTimer();
+    this.startAdminInactivityTimer();
+  }
+
+  startAdminInactivityTimer() {
+    if (!this.isAdmin) return;
+    this.clearAdminSessionTimer();
+    this.adminSessionTimer = window.setTimeout(() => {
+      this.forceAdminLogout('You were logged out after 15 minutes of inactivity.');
+    }, ADMIN_INACTIVITY_MS);
+  }
+
+  clearAdminSessionTimer() {
+    if (this.adminSessionTimer) {
+      clearTimeout(this.adminSessionTimer);
+      this.adminSessionTimer = null;
+    }
+  }
+
+  forceAdminLogout(message = 'Access denied. Please sign in again.') {
+    this.isAdmin = false;
+    localStorage.removeItem('deeplysky_session_admin');
+    localStorage.removeItem('deeplysky_admin_session_expires');
+    this.clearAdminSessionTimer();
+    if (typeof window !== 'undefined') {
+      window.location.href = 'access-denied.html';
+    }
+    if (message) {
+      alert(message);
+    }
+  }
+
+  getAdminLockState() {
+    try {
+      return JSON.parse(localStorage.getItem('deeplysky_admin_lock_state') || '{}');
+    } catch (e) {
+      return {};
+    }
+  }
+
+  setAdminLockState(state) {
+    localStorage.setItem('deeplysky_admin_lock_state', JSON.stringify(state));
+  }
+
+  validateAdminPassword(password) {
+    return /^(?=.*[A-Z])(?=.*\d)(?=.*[^A-Za-z0-9]).{8,}$/.test(password);
+  }
+
+  isAdminLocked() {
+    const state = this.getAdminLockState();
+    return state.lockedUntil && state.lockedUntil > Date.now();
+  }
+
+  recordAdminFailure() {
+    const state = this.getAdminLockState();
+    const attempts = (state.attempts || 0) + 1;
+    if (attempts >= ADMIN_MAX_ATTEMPTS) {
+      state.attempts = attempts;
+      state.lockedUntil = Date.now() + ADMIN_LOCKOUT_MINUTES * 60 * 1000;
+      this.setAdminLockState(state);
+      return true;
+    }
+    state.attempts = attempts;
+    this.setAdminLockState(state);
+    return false;
+  }
+
+  clearAdminFailureState() {
+    this.setAdminLockState({ attempts: 0, lockedUntil: 0 });
   }
 
   // --- THEME TOGGLE (Dark / Light) ---
@@ -132,17 +224,28 @@ class MusicAcademyApp {
     if (this.mobileMenuOpen) {
       navLinks.classList.add('active');
       mobileBtn.classList.add('active');
+      mobileBtn.setAttribute('aria-expanded', 'true');
+      document.body.classList.add('menu-open');
       if (mobileBtns) mobileBtns.style.display = 'flex';
     } else {
       navLinks.classList.remove('active');
       mobileBtn.classList.remove('active');
+      mobileBtn.setAttribute('aria-expanded', 'false');
+      document.body.classList.remove('menu-open');
       if (mobileBtns) mobileBtns.style.display = 'none';
     }
   }
 
   closeMobileMenu() {
     if (this.mobileMenuOpen) {
-      this.toggleMobileMenu();
+      const mobileBtn = document.getElementById('mobile-menu-btn');
+      this.mobileMenuOpen = false;
+      document.getElementById('nav-menu-links')?.classList.remove('active');
+      mobileBtn?.classList.remove('active');
+      mobileBtn?.setAttribute('aria-expanded', 'false');
+      document.body.classList.remove('menu-open');
+      document.querySelector('.mobile-only-btns')?.style.removeProperty('display');
+      this.mobileMenuOpen = false;
     }
   }
 
@@ -650,24 +753,45 @@ class MusicAcademyApp {
 
   submitAdminLogin(e) {
     e.preventDefault();
-    const email = document.getElementById('admin-email').value.trim();
+    const email = document.getElementById('admin-email').value.trim().toLowerCase();
     const password = document.getElementById('admin-password').value;
 
-    // Compare against base64-obfuscated credentials
-    if (email.toLowerCase() === atob(_AC) && password === atob(_AP)) {
-      this.isAdmin = true;
-      localStorage.setItem('deeplysky_session_admin', 'true');
-      db.logActivity('Admin', 'Login', 'Director authenticated successfully.');
-      this.closeModal('admin-login-modal');
-      this.navigate('admin-dashboard');
-    } else {
-      alert("Authentication Failed. Access Denied.");
+    if (this.isAdminLocked()) {
+      const state = this.getAdminLockState();
+      const retryAt = new Date(state.lockedUntil).toLocaleTimeString();
+      alert(`Admin account is locked for ${ADMIN_LOCKOUT_MINUTES} minutes. Please try again after ${retryAt}.`);
+      return;
     }
+
+    if (!this.validateAdminPassword(password)) {
+      alert('Weak password. Use at least 8 characters, one uppercase letter, one number, and one symbol.');
+      return;
+    }
+
+    if (email !== SUPER_ADMIN.email || password !== SUPER_ADMIN.password) {
+      const locked = this.recordAdminFailure();
+      if (locked) {
+        alert('Too many failed admin attempts. The Super Admin account is locked for 15 minutes.');
+        window.location.href = 'access-denied.html';
+      } else {
+        alert(`Authentication failed. ${ADMIN_MAX_ATTEMPTS - (this.getAdminLockState().attempts || 0)} attempts remaining before lockout.`);
+      }
+      return;
+    }
+
+    this.clearAdminFailureState();
+    this.isAdmin = true;
+    localStorage.setItem('deeplysky_session_admin', 'true');
+    localStorage.setItem('deeplysky_admin_session_expires', String(Date.now() + ADMIN_INACTIVITY_MS));
+    db.logActivity('Admin', 'Login', 'Super Admin authenticated successfully with secure session protection.');
+    this.closeModal('admin-login-modal');
+    this.startAdminInactivityTimer();
+    this.navigate('admin-dashboard');
   }
 
   logout() {
     if (this.isAdmin) {
-      db.logActivity('Admin', 'Logout', 'Director logged out.');
+      db.logActivity('Admin', 'Logout', 'Super Admin logged out.');
     } else if (this.currentUser) {
       db.logActivity('Student: ' + this.currentUser.name, 'Logout', 'Signed out from student workspace.');
     }
@@ -675,6 +799,7 @@ class MusicAcademyApp {
     this.isAdmin = false;
     localStorage.removeItem('deeplysky_session_user_id');
     localStorage.removeItem('deeplysky_session_admin');
+    localStorage.removeItem('deeplysky_admin_session_expires');
     this.clearAdminSessionTimer();
     this.navigate('home');
   }
@@ -1414,10 +1539,15 @@ class MusicAcademyApp {
     }, 6000);
   }
 
-  // --- ADMIN CONSOLE SECURITY TIMER (DISABLED — sessions are persistent) ---
-  startAdminSessionTimer() { /* Timer disabled per director's request */ }
-  extendAdminSession()     { /* No-op */ }
-  clearAdminSessionTimer() { /* No-op */ }
+  // --- ADMIN CONSOLE SECURITY TIMER ---
+  startAdminSessionTimer() { this.startAdminInactivityTimer(); }
+  extendAdminSession()     { this.resetAdminInactivityTimer(); }
+  clearAdminSessionTimer() {
+    if (this.adminSessionTimer) {
+      clearTimeout(this.adminSessionTimer);
+      this.adminSessionTimer = null;
+    }
+  }
 
   // --- ADMIN PORTAL RENDERER & ACTIONS ---
   updateAdminBadges() {

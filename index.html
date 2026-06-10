@@ -23,13 +23,13 @@
       </div>
       
       <!-- Responsive Menu Toggle -->
-      <button class="menu-toggle" id="mobile-menu-btn" onclick="app.toggleMobileMenu()">
+      <button class="menu-toggle" id="mobile-menu-btn" onclick="app.toggleMobileMenu()" aria-label="Toggle navigation menu" aria-expanded="false" aria-controls="nav-menu-links">
         <span></span>
         <span></span>
         <span></span>
       </button>
 
-      <ul class="nav-menu" id="nav-menu-links">
+      <ul class="nav-menu" id="nav-menu-links" aria-label="Primary navigation">
         <li><a class="nav-link active" onclick="app.navigate('home')" data-en="Home" data-rw="Ahabanza">Home</a></li>
         <li><a class="nav-link" onclick="app.scrollToSection('about-scroll')" data-en="About Us" data-rw="Abo Turibo">About Us</a></li>
         <li><a class="nav-link" onclick="app.scrollToSection('courses-scroll')" data-en="Courses" data-rw="Amasomo">Courses</a></li>

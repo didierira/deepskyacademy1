@@ -30,12 +30,12 @@
  */
 
 const FIREBASE_CONFIG = {
-  apiKey:            "PASTE_YOUR_API_KEY",
-  authDomain:        "PASTE_YOUR_PROJECT_ID.firebaseapp.com",
-  projectId:         "PASTE_YOUR_PROJECT_ID",
-  storageBucket:     "PASTE_YOUR_PROJECT_ID.appspot.com",
-  messagingSenderId: "PASTE_YOUR_SENDER_ID",
-  appId:             "PASTE_YOUR_APP_ID"
+  apiKey:            "AIzaSyABzFkOioQXqtfkbdGNdFJIcPfV-atQstw",
+  authDomain:        "deepsky-36da5.firebaseapp.com",
+  projectId:         "deepsky-36da5",
+  storageBucket:     "deepsky-36da5.firebasestorage.app",
+  messagingSenderId: "42546295682",
+  appId:             "1:42546295682:web:8b566e7e80ae41998ad59b"
 };
 
 // Auto-detect if credentials are real or placeholders

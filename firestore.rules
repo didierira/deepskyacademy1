@@ -1,0 +1,26 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    match /admins/{document=**} {
+      allow read, write: if request.auth != null && request.auth.token.role == 'super_admin';
+    }
+    match /students/{document=**} {
+      allow read, write: if request.auth != null && (request.auth.token.role == 'super_admin' || request.auth.token.email == resource.data.email);
+    }
+    match /payments/{document=**} {
+      allow read: if request.auth != null && request.auth.token.role == 'super_admin';
+      allow create: if request.auth != null;
+      allow update: if request.auth != null && request.auth.token.role == 'super_admin';
+    }
+    match /announcements/{document=**} {
+      allow read: if true;
+      allow write: if request.auth != null && request.auth.token.role == 'super_admin';
+    }
+    match /activityLogs/{document=**} {
+      allow read, write: if request.auth != null && request.auth.token.role == 'super_admin';
+    }
+    match /{document=**} {
+      allow read, write: if false;
+    }
+  }
+}

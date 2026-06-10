@@ -1,0 +1,31 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Access Denied | DeeplySky</title>
+  <link rel="stylesheet" href="css/style.css" />
+  <style>
+    body { min-height: 100vh; display: grid; place-items: center; padding: 2rem; }
+    main { width: min(640px, 100%); text-align: center; }
+    .denied-card { padding: 2rem; border-radius: 24px; background: rgba(6, 9, 19, 0.82); border: 1px solid rgba(255,255,255,0.09); box-shadow: 0 16px 40px rgba(0,0,0,0.35); }
+    .badge { display: inline-flex; align-items: center; gap: 0.5rem; padding: 0.55rem 0.9rem; border-radius: 999px; background: rgba(255, 172, 28, 0.12); color: #ffca67; border: 1px solid rgba(255, 172, 28, 0.25); margin-bottom: 1rem; font-weight: 700; text-transform: uppercase; letter-spacing: 0.2em; font-size: 0.76rem; }
+    h1 { font-size: clamp(2rem, 6vw, 3rem); margin-bottom: 0.75rem; }
+    p { color: var(--text-secondary); margin-bottom: 1.25rem; }
+    .actions { display: flex; justify-content: center; gap: 0.75rem; flex-wrap: wrap; }
+  </style>
+</head>
+<body>
+  <main>
+    <section class="denied-card glass-panel">
+      <div class="badge">Access denied</div>
+      <h1 class="text-gradient-gold">Secure admin access is required.</h1>
+      <p>This page is reserved for the single Super Admin account. Unauthorized access is blocked, and repeated failed attempts are locked for 15 minutes.</p>
+      <div class="actions">
+        <a class="nav-btn secondary" href="index.html">Return Home</a>
+        <a class="nav-btn" href="index.html#admin-login-modal">Try Admin Login</a>
+      </div>
+    </section>
+  </main>
+</body>
+</html>
